@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Programare laborator geotehnic</title>
+
+  <!-- Fonturi: Newsreader (titluri) + JetBrains Mono (date / tabel) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ====================== ANTET ====================== -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-mark">BBC</span>
+        <div class="brand-text">
+          <h1>Programare laborator geotehnic</h1>
+          <p class="subtitle">Urmărirea încercărilor pe probe &middot; salvare automată locală</p>
+        </div>
+      </div>
+      <div id="autosave" class="autosave" title="Toate modificările se salvează automat în acest browser">
+        <span class="dot"></span><span id="autosave-text">Salvat local</span>
+      </div>
+    </div>
+
+    <!-- Rezumat automat -->
+    <div class="summary" id="summary">
+      <button class="card card-total" data-filter="" type="button">
+        <span class="card-num" id="stat-total">0</span>
+        <span class="card-label">Total probe</span>
+      </button>
+      <button class="card card-progress" data-filter="progress" type="button">
+        <span class="card-num" id="stat-progress">0</span>
+        <span class="card-label">În lucru</span>
+      </button>
+      <button class="card card-done" data-filter="done" type="button">
+        <span class="card-num" id="stat-done">0</span>
+        <span class="card-label">Terminate</span>
+      </button>
+      <button class="card card-issue" data-filter="issue" type="button">
+        <span class="card-num" id="stat-issue">0</span>
+        <span class="card-label">Probleme / de verificat</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ====================== BARA DE INSTRUMENTE ====================== -->
+  <div class="toolbar">
+    <div class="toolbar-group filters">
+      <div class="field">
+        <label for="search">Caută</label>
+        <input id="search" type="search" placeholder="probă, foraj, text…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="filter-foraj">Foraj / locație</label>
+        <select id="filter-foraj"><option value="">Toate forajele</option></select>
+      </div>
+      <div class="field">
+        <label for="filter-status">Status probă</label>
+        <select id="filter-status">
+          <option value="">Toate statusurile</option>
+          <option value="todo">De făcut</option>
+          <option value="progress">În lucru</option>
+          <option value="done">Terminat</option>
+          <option value="issue">Problemă / de verificat</option>
+          <option value="empty">Fără încercări</option>
+        </select>
+      </div>
+      <button id="clear-filters" class="btn btn-ghost" type="button" title="Șterge căutarea și filtrele">Resetează filtre</button>
+    </div>
+
+    <div class="toolbar-group actions">
+      <button id="add-sample" class="btn btn-primary" type="button">+ Probă nouă</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="export-csv" class="btn" type="button">Export CSV</button>
+      <button id="import-csv-btn" class="btn" type="button">Import CSV</button>
+      <button id="export-json" class="btn" type="button">Export JSON</button>
+      <button id="import-json-btn" class="btn" type="button">Import JSON</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="reset-app" class="btn btn-danger-ghost" type="button">Resetare</button>
+    </div>
+
+    <!-- input-uri ascunse pentru import -->
+    <input id="import-csv-file" type="file" accept=".csv,text/csv" hidden />
+    <input id="import-json-file" type="file" accept=".json,application/json" hidden />
+  </div>
+
+  <!-- Legenda de culori -->
+  <div class="legend" id="legend">
+    <span class="legend-title">Status încercare:</span>
+    <span class="legend-item"><span class="chip st-none"></span>Nu se face</span>
+    <span class="legend-item"><span class="chip st-todo"></span>De făcut</span>
+    <span class="legend-item"><span class="chip st-progress"></span>În lucru</span>
+    <span class="legend-item"><span class="chip st-done"></span>Terminat</span>
+    <span class="legend-item"><span class="chip st-issue"></span>Problemă / de verificat</span>
+  </div>
+
+  <!-- ====================== TABEL ====================== -->
+  <main class="table-wrap">
+    <table id="tabel" class="lab-table">
+      <thead id="thead"><!-- generat în JS --></thead>
+      <tbody id="tbody"><!-- generat în JS --></tbody>
+    </table>
+    <div id="empty-state" class="empty-state" hidden>
+      <p>Nicio probă de afișat.</p>
+      <p class="muted">Modifică filtrele sau adaugă o probă nouă.</p>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <span id="footer-count">0 probe</span>
+    <span class="muted">Datele se păstrează în acest browser (localStorage). Pentru siguranță, exportă periodic un backup JSON.</span>
+  </footer>
+
+  <!-- ====================== MODAL DE CONFIRMARE ====================== -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title">Confirmare</h2>
+      <p id="modal-message">Ești sigur?</p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="btn btn-ghost" type="button">Anulează</button>
+        <button id="modal-confirm" class="btn btn-danger" type="button">Confirmă</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
